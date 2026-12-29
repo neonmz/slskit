@@ -181,7 +181,7 @@ func start() -> Never {
     var i = 0
     var ready = false
     while i < 600 {
-        if fm.fileExists(atPath: readyFile), fm.fileExists(atPath: gatePidFile) {
+        if fm.fileExists(atPath: readyFile), fm.fileExists(atPath: gatePidFile), handshake() {
             ready = true
             break
         }

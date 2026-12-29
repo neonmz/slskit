@@ -12,7 +12,7 @@ func die(_ msg: String) -> Never {
     exit(1)
 }
 
-func request(_ parts: [String]) -> String {
+func requestOnce(_ parts: [String]) -> (replied: Bool, ok: Bool, text: String) {
     let conn = xpc_connection_create_mach_service(
         serviceName, xpcQueue, UInt64(XPC_CONNECTION_MACH_SERVICE_PRIVILEGED))
     xpc_connection_set_event_handler(conn) { _ in }
@@ -44,11 +44,22 @@ func request(_ parts: [String]) -> String {
         }
     }
     if sem.wait(timeout: .now() + 60) == .timedOut {
-        die("gateway timeout")
+        return (false, false, "gateway timeout")
     }
-    if !replied { die(text) }
-    if !ok { die("ERR " + text) }
-    return text
+    return (replied, ok, text)
+}
+
+func request(_ parts: [String]) -> String {
+    var res = (replied: false, ok: false, text: "gateway not running: sls_daemon start")
+    for attempt in 0..<5 {
+        res = requestOnce(parts)
+        if res.replied { break }
+        if res.text != "gateway not running: sls_daemon start" { die(res.text) }
+        if attempt < 4 { usleep(100_000) }
+    }
+    if !res.replied { die(res.text) }
+    if !res.ok { die("ERR " + res.text) }
+    return res.text
 }
 
 func windowList() -> [[String: Any]] {
@@ -85,6 +96,9 @@ func resolve(_ sel: String) -> String {
         }
         die("no focused window")
     }
+    guard UInt64(sel) != nil else {
+        die("invalid window selector '\(sel)' (expected mouse, focused, or a numeric window id)")
+    }
     return sel
 }
 
@@ -106,7 +120,7 @@ if args[0] == "--list" {
 
 var cmd = args[0]
 var rest = Array(args.dropFirst())
-if !rest.isEmpty && (rest[0] == "mouse" || rest[0] == "focused") {
+if !rest.isEmpty {
     rest[0] = resolve(rest[0])
 }
 
@@ -114,7 +128,7 @@ if cmd == "sublayer_toggle" {
     let wid = rest.first ?? resolve("mouse")
     let current = Int(lastValue(request(["get_sublevel", wid]))) ?? 0
     let target = current == 0 ? "above" : "normal"
-    print(request(["sublayer", wid, target]))
+    print("OK " + request(["sublayer", wid, target]))
     exit(0)
 }
 
@@ -137,8 +151,8 @@ if cmd == "window_opacity_fade" && rest.count == 3 {
         reply = request(["window_opacity", wid, String(v)])
         usleep(useconds_t(duration / Double(steps) * 1_000_000))
     }
-    print(reply)
+    print("OK " + reply)
     exit(0)
 }
 
-print(request([cmd] + rest))
+print("OK " + request([cmd] + rest))

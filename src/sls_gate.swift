@@ -6,7 +6,6 @@ let version = "0.1.0"
 let bundleID = "io.github.neonmz.slskit"
 let commandsFile = "/usr/local/libexec/slskit/commands.json"
 
-
 let forbiddenSymbols = [
     "SLSShowSpaces",
     "SLSHideSpaces",
@@ -18,6 +17,114 @@ let forbiddenSymbols = [
     "SLSTransactionDestroySpace",
     "SLSTransactionHideSpace",
     "SLSTransactionSetManagedDisplayCurrentSpace",
+]
+
+// Shared memory layout, kept in sync with the dispatcher source below.
+let shmSize = 4096
+let offReqSem = 0
+let offDoneSem = 8
+let offCid = 16
+let offOp = 20
+let offNargs = 24
+let offStatus = 28
+let offRet = 32
+let offArgs = 40
+let offFn = 296
+
+let slsSymbols = [
+    "SLSMainConnectionID",
+    "CGWindowLevelForKey",
+    "SLSSetWindowSubLevel",
+    "SLSSetWindowLevel",
+    "SLSGetWindowSubLevel",
+    "SLSGetWindowLevel",
+    "SLSGetWindowAlpha",
+    "SLSGetWindowBounds",
+    "SLSMoveWindowWithGroup",
+    "SLSReassociateWindowsSpacesByGeometry",
+    "SLSSetWindowAlpha",
+    "SLSSetWindowOpacity",
+    "SLSSetWindowResolution",
+    "SLSSetWindowBackgroundBlurRadiusStyle",
+    "SLSSetWindowTags",
+    "SLSClearWindowTags",
+    "SLSOrderWindow",
+    "SLSTransactionCreate",
+    "SLSTransactionOrderWindowGroup",
+    "SLSTransactionSetWindowSystemAlpha",
+    "SLSTransactionCommit",
+    "SLSMoveWindowsToManagedSpace",
+]
+
+let libcSymbols = [
+    "sem_wait",
+    "sem_post",
+    "objc_getClass",
+    "sel_registerName",
+    "objc_msgSend",
+    "objc_msgSend",
+    "objc_autoreleasePoolPush",
+    "objc_autoreleasePoolPop",
+]
+
+let dispatcherArm64e = #"struct SlsShm { void *req_sem; void *done_sem; int cid; int op; int nargs; int status; long long ret; unsigned long long args[32]; unsigned long long f_main_conn; unsigned long long f_level_for_key; unsigned long long f_set_sublevel; unsigned long long f_set_level; unsigned long long f_get_sublevel; unsigned long long f_get_level; unsigned long long f_get_alpha; unsigned long long f_get_bounds; unsigned long long f_move_with_group; unsigned long long f_reassoc; unsigned long long f_set_alpha; unsigned long long f_set_opaque; unsigned long long f_set_resolution; unsigned long long f_set_blur; unsigned long long f_set_tags; unsigned long long f_clear_tags; unsigned long long f_order_window; unsigned long long f_tx_create; unsigned long long f_tx_order_group; unsigned long long f_tx_set_alpha; unsigned long long f_tx_commit; unsigned long long f_move_windows_space; unsigned long long f_sem_wait; unsigned long long f_sem_post; unsigned long long f_objc_get_class; unsigned long long f_sel_register; unsigned long long f_msg_ul; unsigned long long f_msg_arr; unsigned long long f_pool_push; unsigned long long f_pool_pop; }; extern "C" double sls_dbl(unsigned long long sls_v_b) { double sls_v_d; __builtin_memcpy(&sls_v_d, &sls_v_b, 8); return sls_v_d; } extern "C" long long sls_dblbits(double sls_v_d) { long long sls_v_b; __builtin_memcpy(&sls_v_b, &sls_v_d, 8); return sls_v_b; } extern "C" void *sls_make_array(SlsShm *sls_c, int sls_n, unsigned long long *sls_wids) { if (sls_n > 64) sls_n = 64; void *sls_cls_num = ((void*(*)(const char*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_objc_get_class, 0, 0))("NSNumber"); void *sls_cls_arr = ((void*(*)(const char*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_objc_get_class, 0, 0))("NSArray"); void *sls_sel_num = ((void*(*)(const char*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_sel_register, 0, 0))("numberWithUnsignedInt:"); void *sls_sel_arr = ((void*(*)(const char*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_sel_register, 0, 0))("arrayWithObjects:count:"); void *sls_objs[64]; for (int sls_i = 0; sls_i < sls_n; ++sls_i) sls_objs[sls_i] = ((void*(*)(void*, void*, unsigned int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_msg_ul, 0, 0))(sls_cls_num, sls_sel_num, (unsigned int)sls_wids[sls_i]); return ((void*(*)(void*, void*, void**, unsigned long))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_msg_arr, 0, 0))(sls_cls_arr, sls_sel_arr, sls_objs, (unsigned long)sls_n); } extern "C" void *sls_dispatcher(void *sls_arg) { SlsShm *sls_c = (SlsShm *)sls_arg; sls_c->cid = ((int(*)(void))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_main_conn, 0, 0))(); for (;;) { ((int(*)(void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_sem_wait, 0, 0))(sls_c->req_sem); int sls_op = sls_c->op; if (sls_op == 99) { sls_c->status = 0; sls_c->ret = 0; ((int(*)(void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_sem_post, 0, 0))(sls_c->done_sem); return 0; } int sls_cid = sls_c->cid; int sls_st = 0; long long sls_ret = 0; unsigned int sls_wid = (unsigned int)sls_c->args[0]; switch (sls_op) { case 1: sls_ret = ((int(*)(void))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_main_conn, 0, 0))() > 0 ? 1 : 0; break; case 2: sls_ret = ((int(*)(int, unsigned int, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_sublevel, 0, 0))(sls_cid, sls_wid, ((int(*)(int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_level_for_key, 0, 0))((int)sls_c->args[1])); break; case 3: sls_ret = ((int(*)(int, unsigned int, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_sublevel, 0, 0))(sls_cid, sls_wid, (int)sls_c->args[1]); break; case 4: sls_ret = ((int(*)(int, unsigned int, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_level, 0, 0))(sls_cid, sls_wid, ((int(*)(int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_level_for_key, 0, 0))((int)sls_c->args[1])); break; case 5: sls_ret = ((int(*)(int, unsigned int, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_level, 0, 0))(sls_cid, sls_wid, (int)sls_c->args[1]); break; case 6: sls_ret = ((int(*)(int, unsigned int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_get_sublevel, 0, 0))(sls_cid, sls_wid); break; case 7: { int sls_lv = 0; ((int(*)(int, unsigned int, int*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_get_level, 0, 0))(sls_cid, sls_wid, &sls_lv); sls_ret = sls_lv; break; } case 8: { float sls_a = 0; ((int(*)(int, unsigned int, float*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_get_alpha, 0, 0))(sls_cid, sls_wid, &sls_a); sls_ret = sls_dblbits((double)sls_a); break; } case 9: { struct SlsRect { double x, y, w, h; } sls_r = {0,0,0,0}; ((int(*)(int, unsigned int, void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_get_bounds, 0, 0))(sls_cid, sls_wid, &sls_r); int sls_fld = (int)sls_c->args[1]; double sls_v = sls_fld == 0 ? sls_r.x : (sls_fld == 1 ? sls_r.y : (sls_fld == 2 ? sls_r.w : sls_r.h)); sls_ret = sls_dblbits(sls_v); break; } case 10: { struct SlsPoint { double x, y; } sls_p = { sls_dbl(sls_c->args[1]), sls_dbl(sls_c->args[2]) }; int sls_e = ((int(*)(int, unsigned int, void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_move_with_group, 0, 0))(sls_cid, sls_wid, &sls_p); void *sls_pool = ((void*(*)(void))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_pool_push, 0, 0))(); void *sls_arr = sls_make_array(sls_c, 1, &sls_c->args[0]); ((int(*)(int, void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_reassoc, 0, 0))(sls_cid, sls_arr); ((void(*)(void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_pool_pop, 0, 0))(sls_pool); sls_ret = sls_e; break; } case 11: sls_ret = ((int(*)(int, unsigned int, float))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_alpha, 0, 0))(sls_cid, sls_wid, (float)sls_dbl(sls_c->args[1])); break; case 12: sls_ret = ((int(*)(int, unsigned int, bool))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_opaque, 0, 0))(sls_cid, sls_wid, sls_c->args[1] != 0); break; case 13: sls_ret = ((int(*)(int, unsigned int, double))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_resolution, 0, 0))(sls_cid, sls_wid, sls_dbl(sls_c->args[1])); break; case 14: sls_ret = ((int(*)(int, unsigned int, int, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_blur, 0, 0))(sls_cid, sls_wid, (int)sls_c->args[1], (int)sls_c->args[2]); break; case 15: { unsigned long long sls_t[1] = {1ULL << 11}; sls_ret = ((int(*)(int, unsigned int, unsigned long long*, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_tags, 0, 0))(sls_cid, sls_wid, sls_t, 64); break; } case 16: { unsigned long long sls_t[1] = {1ULL << 11}; sls_ret = ((int(*)(int, unsigned int, unsigned long long*, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_clear_tags, 0, 0))(sls_cid, sls_wid, sls_t, 64); break; } case 17: { unsigned long long sls_t[1] = {1ULL << 3}; sls_ret = ((int(*)(int, unsigned int, unsigned long long*, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_clear_tags, 0, 0))(sls_cid, sls_wid, sls_t, 64); break; } case 18: { unsigned long long sls_t[1] = {1ULL << 3}; sls_ret = ((int(*)(int, unsigned int, unsigned long long*, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_set_tags, 0, 0))(sls_cid, sls_wid, sls_t, 64); break; } case 19: sls_ret = ((int(*)(int, unsigned int, int, unsigned int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_order_window, 0, 0))(sls_cid, sls_wid, (int)sls_c->args[1], (unsigned int)sls_c->args[2]); break; case 20: sls_ret = ((int(*)(int, unsigned int, int, unsigned int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_order_window, 0, 0))(sls_cid, sls_wid, 1, 0); break; case 21: { void *sls_tx = ((void*(*)(int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_create, 0, 0))(sls_cid); for (int sls_i = 0; sls_i < sls_c->nargs; ++sls_i) ((int(*)(void*, unsigned int, int, unsigned int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_order_group, 0, 0))(sls_tx, (unsigned int)sls_c->args[sls_i], 1, 0); ((void(*)(void*, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_commit, 0, 0))(sls_tx, 0); sls_ret = 0; break; } case 22: { unsigned int sls_proxy = (unsigned int)sls_c->args[1]; void *sls_tx = ((void*(*)(int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_create, 0, 0))(sls_cid); ((int(*)(void*, unsigned int, int, unsigned int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_order_group, 0, 0))(sls_tx, sls_proxy, 1, sls_wid); ((int(*)(void*, unsigned int, float))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_set_alpha, 0, 0))(sls_tx, sls_wid, 0.0f); ((void(*)(void*, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_commit, 0, 0))(sls_tx, 0); sls_ret = 0; break; } case 23: { unsigned int sls_proxy = (unsigned int)sls_c->args[1]; void *sls_tx = ((void*(*)(int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_create, 0, 0))(sls_cid); ((int(*)(void*, unsigned int, float))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_set_alpha, 0, 0))(sls_tx, sls_wid, 1.0f); ((int(*)(void*, unsigned int, int, unsigned int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_order_group, 0, 0))(sls_tx, sls_proxy, 0, sls_wid); ((void(*)(void*, int))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_tx_commit, 0, 0))(sls_tx, 0); sls_ret = 0; break; } case 24: { void *sls_pool = ((void*(*)(void))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_pool_push, 0, 0))(); void *sls_arr = sls_make_array(sls_c, 1, &sls_c->args[0]); ((int(*)(int, void*, unsigned long long))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_move_windows_space, 0, 0))(sls_cid, sls_arr, (unsigned long long)sls_c->args[1]); ((void(*)(void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_pool_pop, 0, 0))(sls_pool); sls_ret = 0; break; } case 25: { void *sls_pool = ((void*(*)(void))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_pool_push, 0, 0))(); void *sls_arr = sls_make_array(sls_c, sls_c->nargs - 1, &sls_c->args[1]); ((int(*)(int, void*, unsigned long long))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_move_windows_space, 0, 0))(sls_cid, sls_arr, (unsigned long long)sls_c->args[0]); ((void(*)(void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_pool_pop, 0, 0))(sls_pool); sls_ret = 0; break; } default: sls_st = 1; sls_ret = 0; break; } sls_c->ret = sls_ret; sls_c->status = sls_st; ((int(*)(void*))__builtin_ptrauth_sign_unauthenticated((void*)sls_c->f_sem_post, 0, 0))(sls_c->done_sem); } }"#
+let dispatcherArm64 = #"struct SlsShm { void *req_sem; void *done_sem; int cid; int op; int nargs; int status; long long ret; unsigned long long args[32]; unsigned long long f_main_conn; unsigned long long f_level_for_key; unsigned long long f_set_sublevel; unsigned long long f_set_level; unsigned long long f_get_sublevel; unsigned long long f_get_level; unsigned long long f_get_alpha; unsigned long long f_get_bounds; unsigned long long f_move_with_group; unsigned long long f_reassoc; unsigned long long f_set_alpha; unsigned long long f_set_opaque; unsigned long long f_set_resolution; unsigned long long f_set_blur; unsigned long long f_set_tags; unsigned long long f_clear_tags; unsigned long long f_order_window; unsigned long long f_tx_create; unsigned long long f_tx_order_group; unsigned long long f_tx_set_alpha; unsigned long long f_tx_commit; unsigned long long f_move_windows_space; unsigned long long f_sem_wait; unsigned long long f_sem_post; unsigned long long f_objc_get_class; unsigned long long f_sel_register; unsigned long long f_msg_ul; unsigned long long f_msg_arr; unsigned long long f_pool_push; unsigned long long f_pool_pop; }; extern "C" double sls_dbl(unsigned long long sls_v_b) { double sls_v_d; __builtin_memcpy(&sls_v_d, &sls_v_b, 8); return sls_v_d; } extern "C" long long sls_dblbits(double sls_v_d) { long long sls_v_b; __builtin_memcpy(&sls_v_b, &sls_v_d, 8); return sls_v_b; } extern "C" void *sls_make_array(SlsShm *sls_c, int sls_n, unsigned long long *sls_wids) { if (sls_n > 64) sls_n = 64; void *sls_cls_num = ((void*(*)(const char*))sls_c->f_objc_get_class)("NSNumber"); void *sls_cls_arr = ((void*(*)(const char*))sls_c->f_objc_get_class)("NSArray"); void *sls_sel_num = ((void*(*)(const char*))sls_c->f_sel_register)("numberWithUnsignedInt:"); void *sls_sel_arr = ((void*(*)(const char*))sls_c->f_sel_register)("arrayWithObjects:count:"); void *sls_objs[64]; for (int sls_i = 0; sls_i < sls_n; ++sls_i) sls_objs[sls_i] = ((void*(*)(void*, void*, unsigned int))sls_c->f_msg_ul)(sls_cls_num, sls_sel_num, (unsigned int)sls_wids[sls_i]); return ((void*(*)(void*, void*, void**, unsigned long))sls_c->f_msg_arr)(sls_cls_arr, sls_sel_arr, sls_objs, (unsigned long)sls_n); } extern "C" void *sls_dispatcher(void *sls_arg) { SlsShm *sls_c = (SlsShm *)sls_arg; sls_c->cid = ((int(*)(void))sls_c->f_main_conn)(); for (;;) { ((int(*)(void*))sls_c->f_sem_wait)(sls_c->req_sem); int sls_op = sls_c->op; if (sls_op == 99) { sls_c->status = 0; sls_c->ret = 0; ((int(*)(void*))sls_c->f_sem_post)(sls_c->done_sem); return 0; } int sls_cid = sls_c->cid; int sls_st = 0; long long sls_ret = 0; unsigned int sls_wid = (unsigned int)sls_c->args[0]; switch (sls_op) { case 1: sls_ret = ((int(*)(void))sls_c->f_main_conn)() > 0 ? 1 : 0; break; case 2: sls_ret = ((int(*)(int, unsigned int, int))sls_c->f_set_sublevel)(sls_cid, sls_wid, ((int(*)(int))sls_c->f_level_for_key)((int)sls_c->args[1])); break; case 3: sls_ret = ((int(*)(int, unsigned int, int))sls_c->f_set_sublevel)(sls_cid, sls_wid, (int)sls_c->args[1]); break; case 4: sls_ret = ((int(*)(int, unsigned int, int))sls_c->f_set_level)(sls_cid, sls_wid, ((int(*)(int))sls_c->f_level_for_key)((int)sls_c->args[1])); break; case 5: sls_ret = ((int(*)(int, unsigned int, int))sls_c->f_set_level)(sls_cid, sls_wid, (int)sls_c->args[1]); break; case 6: sls_ret = ((int(*)(int, unsigned int))sls_c->f_get_sublevel)(sls_cid, sls_wid); break; case 7: { int sls_lv = 0; ((int(*)(int, unsigned int, int*))sls_c->f_get_level)(sls_cid, sls_wid, &sls_lv); sls_ret = sls_lv; break; } case 8: { float sls_a = 0; ((int(*)(int, unsigned int, float*))sls_c->f_get_alpha)(sls_cid, sls_wid, &sls_a); sls_ret = sls_dblbits((double)sls_a); break; } case 9: { struct SlsRect { double x, y, w, h; } sls_r = {0,0,0,0}; ((int(*)(int, unsigned int, void*))sls_c->f_get_bounds)(sls_cid, sls_wid, &sls_r); int sls_fld = (int)sls_c->args[1]; double sls_v = sls_fld == 0 ? sls_r.x : (sls_fld == 1 ? sls_r.y : (sls_fld == 2 ? sls_r.w : sls_r.h)); sls_ret = sls_dblbits(sls_v); break; } case 10: { struct SlsPoint { double x, y; } sls_p = { sls_dbl(sls_c->args[1]), sls_dbl(sls_c->args[2]) }; int sls_e = ((int(*)(int, unsigned int, void*))sls_c->f_move_with_group)(sls_cid, sls_wid, &sls_p); void *sls_pool = ((void*(*)(void))sls_c->f_pool_push)(); void *sls_arr = sls_make_array(sls_c, 1, &sls_c->args[0]); ((int(*)(int, void*))sls_c->f_reassoc)(sls_cid, sls_arr); ((void(*)(void*))sls_c->f_pool_pop)(sls_pool); sls_ret = sls_e; break; } case 11: sls_ret = ((int(*)(int, unsigned int, float))sls_c->f_set_alpha)(sls_cid, sls_wid, (float)sls_dbl(sls_c->args[1])); break; case 12: sls_ret = ((int(*)(int, unsigned int, bool))sls_c->f_set_opaque)(sls_cid, sls_wid, sls_c->args[1] != 0); break; case 13: sls_ret = ((int(*)(int, unsigned int, double))sls_c->f_set_resolution)(sls_cid, sls_wid, sls_dbl(sls_c->args[1])); break; case 14: sls_ret = ((int(*)(int, unsigned int, int, int))sls_c->f_set_blur)(sls_cid, sls_wid, (int)sls_c->args[1], (int)sls_c->args[2]); break; case 15: { unsigned long long sls_t[1] = {1ULL << 11}; sls_ret = ((int(*)(int, unsigned int, unsigned long long*, int))sls_c->f_set_tags)(sls_cid, sls_wid, sls_t, 64); break; } case 16: { unsigned long long sls_t[1] = {1ULL << 11}; sls_ret = ((int(*)(int, unsigned int, unsigned long long*, int))sls_c->f_clear_tags)(sls_cid, sls_wid, sls_t, 64); break; } case 17: { unsigned long long sls_t[1] = {1ULL << 3}; sls_ret = ((int(*)(int, unsigned int, unsigned long long*, int))sls_c->f_clear_tags)(sls_cid, sls_wid, sls_t, 64); break; } case 18: { unsigned long long sls_t[1] = {1ULL << 3}; sls_ret = ((int(*)(int, unsigned int, unsigned long long*, int))sls_c->f_set_tags)(sls_cid, sls_wid, sls_t, 64); break; } case 19: sls_ret = ((int(*)(int, unsigned int, int, unsigned int))sls_c->f_order_window)(sls_cid, sls_wid, (int)sls_c->args[1], (unsigned int)sls_c->args[2]); break; case 20: sls_ret = ((int(*)(int, unsigned int, int, unsigned int))sls_c->f_order_window)(sls_cid, sls_wid, 1, 0); break; case 21: { void *sls_tx = ((void*(*)(int))sls_c->f_tx_create)(sls_cid); for (int sls_i = 0; sls_i < sls_c->nargs; ++sls_i) ((int(*)(void*, unsigned int, int, unsigned int))sls_c->f_tx_order_group)(sls_tx, (unsigned int)sls_c->args[sls_i], 1, 0); ((void(*)(void*, int))sls_c->f_tx_commit)(sls_tx, 0); sls_ret = 0; break; } case 22: { unsigned int sls_proxy = (unsigned int)sls_c->args[1]; void *sls_tx = ((void*(*)(int))sls_c->f_tx_create)(sls_cid); ((int(*)(void*, unsigned int, int, unsigned int))sls_c->f_tx_order_group)(sls_tx, sls_proxy, 1, sls_wid); ((int(*)(void*, unsigned int, float))sls_c->f_tx_set_alpha)(sls_tx, sls_wid, 0.0f); ((void(*)(void*, int))sls_c->f_tx_commit)(sls_tx, 0); sls_ret = 0; break; } case 23: { unsigned int sls_proxy = (unsigned int)sls_c->args[1]; void *sls_tx = ((void*(*)(int))sls_c->f_tx_create)(sls_cid); ((int(*)(void*, unsigned int, float))sls_c->f_tx_set_alpha)(sls_tx, sls_wid, 1.0f); ((int(*)(void*, unsigned int, int, unsigned int))sls_c->f_tx_order_group)(sls_tx, sls_proxy, 0, sls_wid); ((void(*)(void*, int))sls_c->f_tx_commit)(sls_tx, 0); sls_ret = 0; break; } case 24: { void *sls_pool = ((void*(*)(void))sls_c->f_pool_push)(); void *sls_arr = sls_make_array(sls_c, 1, &sls_c->args[0]); ((int(*)(int, void*, unsigned long long))sls_c->f_move_windows_space)(sls_cid, sls_arr, (unsigned long long)sls_c->args[1]); ((void(*)(void*))sls_c->f_pool_pop)(sls_pool); sls_ret = 0; break; } case 25: { void *sls_pool = ((void*(*)(void))sls_c->f_pool_push)(); void *sls_arr = sls_make_array(sls_c, sls_c->nargs - 1, &sls_c->args[1]); ((int(*)(int, void*, unsigned long long))sls_c->f_move_windows_space)(sls_cid, sls_arr, (unsigned long long)sls_c->args[0]); ((void(*)(void*))sls_c->f_pool_pop)(sls_pool); sls_ret = 0; break; } default: sls_st = 1; sls_ret = 0; break; } sls_c->ret = sls_ret; sls_c->status = sls_st; ((int(*)(void*))sls_c->f_sem_post)(sls_c->done_sem); } }"#
+
+enum Op: Int32 {
+    case ping = 1
+    case sublayer = 2
+    case sublayerRaw = 3
+    case layer = 4
+    case layerRaw = 5
+    case getSublevel = 6
+    case getLevel = 7
+    case getAlpha = 8
+    case getBounds = 9
+    case windowMove = 10
+    case windowOpacity = 11
+    case windowOpaque = 12
+    case windowResolution = 13
+    case windowBlur = 14
+    case windowStickyOn = 15
+    case windowStickyOff = 16
+    case windowShadowOn = 17
+    case windowShadowOff = 18
+    case windowOrder = 19
+    case windowRaise = 20
+    case windowOrderIn = 21
+    case swapProxyIn = 22
+    case swapProxyOut = 23
+    case windowToSpace = 24
+    case windowsToSpace = 25
+    case quit = 99
+}
+
+let opByName: [String: Op] = [
+    "ping": .ping,
+    "sublayer": .sublayer,
+    "sublayer_raw": .sublayerRaw,
+    "layer": .layer,
+    "layer_raw": .layerRaw,
+    "get_sublevel": .getSublevel,
+    "get_level": .getLevel,
+    "get_alpha": .getAlpha,
+    "get_bounds": .getBounds,
+    "window_move": .windowMove,
+    "window_opacity": .windowOpacity,
+    "window_opaque": .windowOpaque,
+    "window_resolution": .windowResolution,
+    "window_blur": .windowBlur,
+    "window_sticky_on": .windowStickyOn,
+    "window_sticky_off": .windowStickyOff,
+    "window_shadow_on": .windowShadowOn,
+    "window_shadow_off": .windowShadowOff,
+    "window_order": .windowOrder,
+    "window_raise": .windowRaise,
+    "window_order_in": .windowOrderIn,
+    "swap_proxy_in": .swapProxyIn,
+    "swap_proxy_out": .swapProxyOut,
+    "window_to_space": .windowToSpace,
+    "windows_to_space": .windowsToSpace,
 ]
 
 struct GateError: Error, CustomStringConvertible {
@@ -35,8 +142,15 @@ struct ArgSpec {
 struct Recipe {
     let desc: String
     let args: [ArgSpec]
-    let steps: [String]
-    let result: String
+    let op: Op
+}
+
+enum ArgValue {
+    case int(Int64)
+    case uint(UInt64)
+    case float(Double)
+    case bool(Bool)
+    case list([UInt32])
 }
 
 func log(_ msg: String) {
@@ -55,24 +169,18 @@ func decodeStatus(_ status: Int32) -> Int32 {
     return -sig
 }
 
-func coerce(_ spec: ArgSpec, _ values: [String]) throws -> (String, Int) {
+func coerceValue(_ spec: ArgSpec, _ values: [String]) throws -> (ArgValue, Int) {
     let t = spec.type
     if t == "list_uint32" || t == "carray_uint32" || t == "objcarray_uint32" {
         if values.isEmpty { throw GateError("empty list for \(spec.name)") }
-        var nums: [String] = []
+        var nums: [UInt32] = []
         for v in values {
             guard let n = Int64(v), n >= 1, n <= 0xFFFFFFFF else {
                 throw GateError("invalid uint32")
             }
-            nums.append(String(n))
+            nums.append(UInt32(n))
         }
-        if t == "carray_uint32" {
-            return ("(uint32_t[]){" + nums.joined(separator: ",") + "}", values.count)
-        }
-        if t == "objcarray_uint32" {
-            return ("@[" + nums.map { "@(\($0))" }.joined(separator: ",") + "]", values.count)
-        }
-        return (nums.joined(separator: ","), values.count)
+        return (.list(nums), values.count)
     }
 
     guard let v = values.first else { throw GateError("missing argument \(spec.name)") }
@@ -81,103 +189,114 @@ func coerce(_ spec: ArgSpec, _ values: [String]) throws -> (String, Int) {
         guard let n = Int64(v), n >= -0x80000000, n <= 0x7FFFFFFF else {
             throw GateError("int out of range")
         }
-        return (String(n), 1)
+        return (.int(n), 1)
     case "uint32", "uint32_any":
         let lo: Int64 = t == "uint32_any" ? 0 : 1
         guard let n = Int64(v), n >= lo, n <= 0xFFFFFFFF else {
             throw GateError("uint32 out of range")
         }
-        return (String(n), 1)
+        return (.uint(UInt64(n)), 1)
     case "uint64":
         guard let n = UInt64(v) else { throw GateError("uint64 out of range") }
-        return (String(n), 1)
+        return (.uint(n), 1)
     case "float":
         guard let x = Double(v) else { throw GateError("invalid float") }
         guard x.isFinite else { throw GateError("non-finite float") }
-        return ("\(x)", 1)
+        return (.float(x), 1)
     case "bool":
         switch v {
-        case "0", "false": return ("0", 1)
-        case "1", "true": return ("1", 1)
+        case "0", "false": return (.bool(false), 1)
+        case "1", "true": return (.bool(true), 1)
         default: throw GateError("invalid bool")
         }
     case "enum":
         guard let mapping = spec.values else { throw GateError("invalid enum value") }
-        if let n = mapping[v] { return (String(n), 1) }
+        if let n = mapping[v] { return (.int(Int64(n)), 1) }
         guard let n = Int(v), mapping.values.contains(n) else {
             throw GateError("invalid enum value")
         }
-        return (String(n), 1)
+        return (.int(Int64(n)), 1)
     default:
         throw GateError("unsupported arg type \(t)")
     }
 }
 
-func isIdentStart(_ c: Character) -> Bool {
-    (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c == "_"
-}
-
-func isIdentPart(_ c: Character) -> Bool {
-    isIdentStart(c) || (c >= "0" && c <= "9")
-}
-
-func isAsciiDigit(_ c: Character) -> Bool {
-    c >= "0" && c <= "9"
-}
-
-func substitutePlaceholders(_ tmpl: String, _ args: [String: String]) -> String {
-    let chars = Array(tmpl)
-    var out = ""
-    var i = 0
-    while i < chars.count {
-        if chars[i] == "{", i + 1 < chars.count, isIdentStart(chars[i + 1]) {
-            var j = i + 1
-            while j < chars.count && isIdentPart(chars[j]) { j += 1 }
-            if j < chars.count && chars[j] == "}" {
-                let key = String(chars[(i + 1)..<j])
-                if let v = args[key] {
-                    out += v
-                    i = j + 1
-                    continue
-                }
-            }
-        }
-        out.append(chars[i])
-        i += 1
+func asUInt(_ v: ArgValue) -> UInt64 {
+    switch v {
+    case .int(let n): return UInt64(bitPattern: n)
+    case .uint(let u): return u
+    case .float(let f): return UInt64(f)
+    case .bool(let b): return b ? 1 : 0
+    case .list: return 0
     }
-    return out
 }
 
-func substituteExprRefs(_ text: String, base: Int) -> String {
-    let chars = Array(text)
-    var out = ""
-    var i = 0
-    while i < chars.count {
-        if chars[i] == "@", i + 1 < chars.count, isAsciiDigit(chars[i + 1]) {
-            var j = i + 1
-            while j < chars.count && isAsciiDigit(chars[j]) { j += 1 }
-            let n = Int(String(chars[(i + 1)..<j])) ?? 0
-            out += "$\(base + n)"
-            i = j
-            continue
-        }
-        out.append(chars[i])
-        i += 1
+func asInt(_ v: ArgValue) -> Int64 {
+    switch v {
+    case .int(let n): return n
+    case .uint(let u): return Int64(bitPattern: u)
+    case .float(let f): return Int64(f)
+    case .bool(let b): return b ? 1 : 0
+    case .list: return 0
     }
-    return out
 }
 
-func buildExpressions(_ recipe: Recipe, _ args: [String: String], base: Int) throws -> [String] {
-    var rendered: [String] = []
-    for tmpl in recipe.steps {
-        var text = substitutePlaceholders(tmpl, args)
-        text = substituteExprRefs(text, base: base)
-        if text.contains("expr -- ") {
-            throw GateError("raw LLDB commands forbidden in registry")
-        }
-        rendered.append("expr -- " + text)
+func asBits(_ v: ArgValue) -> UInt64 {
+    if case .float(let f) = v { return f.bitPattern }
+    return 0
+}
+
+func asBool(_ v: ArgValue) -> UInt64 {
+    if case .bool(let b) = v { return b ? 1 : 0 }
+    return 0
+}
+
+func asList(_ v: ArgValue) -> [UInt64] {
+    if case .list(let a) = v { return a.map { UInt64($0) } }
+    return []
+}
+
+func packArgs(_ op: Op, _ vals: [ArgValue]) throws -> (args: [UInt64], nargs: Int) {
+    func need(_ n: Int) throws {
+        if vals.count != n { throw GateError("bad arguments") }
     }
-    return rendered
+    switch op {
+    case .ping, .quit:
+        return ([], 0)
+    case .sublayer, .sublayerRaw, .layer, .layerRaw, .getBounds:
+        try need(2)
+        return ([asUInt(vals[0]), UInt64(bitPattern: asInt(vals[1]))], 2)
+    case .getSublevel, .getLevel, .getAlpha, .windowStickyOn, .windowStickyOff,
+         .windowShadowOn, .windowShadowOff, .windowRaise:
+        try need(1)
+        return ([asUInt(vals[0])], 1)
+    case .windowMove:
+        try need(3)
+        return ([asUInt(vals[0]), asBits(vals[1]), asBits(vals[2])], 3)
+    case .windowOpacity, .windowResolution:
+        try need(2)
+        return ([asUInt(vals[0]), asBits(vals[1])], 2)
+    case .windowOpaque:
+        try need(2)
+        return ([asUInt(vals[0]), asBool(vals[1])], 2)
+    case .windowBlur:
+        try need(3)
+        return ([asUInt(vals[0]), UInt64(bitPattern: asInt(vals[1])), UInt64(bitPattern: asInt(vals[2]))], 3)
+    case .windowOrder:
+        try need(3)
+        return ([asUInt(vals[0]), UInt64(bitPattern: asInt(vals[1])), asUInt(vals[2])], 3)
+    case .windowOrderIn:
+        try need(1)
+        let wids = asList(vals[0])
+        return (wids, wids.count)
+    case .swapProxyIn, .swapProxyOut, .windowToSpace:
+        try need(2)
+        return ([asUInt(vals[0]), asUInt(vals[1])], 2)
+    case .windowsToSpace:
+        try need(2)
+        let wids = asList(vals[1])
+        return ([asUInt(vals[0])] + wids, 1 + wids.count)
+    }
 }
 
 func extractError(_ out: String) -> String? {
@@ -191,14 +310,15 @@ func extractError(_ out: String) -> String? {
     return nil
 }
 
-func parseResults(_ text: String) -> [String] {
-    let pattern = "\\([^)]+\\) \\$\\d+ = ([^\\n]+)"
+func parseResultValues(_ text: String) -> [Int64] {
+    let pattern = "\\([^)]+\\) \\$\\d+ = (-?\\d+|0x[0-9a-fA-F]+)"
     guard let re = try? NSRegularExpression(pattern: pattern) else { return [] }
     let ns = text as NSString
     return re.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { m in
-        let r = m.range(at: 1)
-        guard r.location != NSNotFound else { return nil }
-        return ns.substring(with: r)
+        let s = ns.substring(with: m.range(at: 1))
+        if s.hasPrefix("0x") { return Int64(s.dropFirst(2), radix: 16) }
+        if let u = UInt64(s) { return Int64(bitPattern: u) }
+        return Int64(s)
     }
 }
 
@@ -320,6 +440,9 @@ final class Gate {
     var readyFile: String { pubDir + "/ready" }
     var pidFile: String { pubDir + "/gate.pid" }
     var mirrorPath: String { pubDir + "/lldb.log" }
+    var shmPath: String { pubDir + "/rpc.shm" }
+    var reqSemName = ""
+    var doneSemName = ""
 
     let lock = NSLock()
     var lldbPid: pid_t = 0
@@ -329,6 +452,12 @@ final class Gate {
     var exprIndex = 0
     var mirrorOffset = 0
     var cleaning = false
+
+    var shmPtr: UnsafeMutableRawPointer? = nil
+    var reqSem: UnsafeMutablePointer<Int32>? = nil
+    var doneSem: UnsafeMutablePointer<Int32>? = nil
+    var dispatcherReady = false
+    var targetArm64e = true
 
     init() {
         let env = ProcessInfo.processInfo.environment
@@ -363,52 +492,7 @@ final class Gate {
         let data = try Data(contentsOf: URL(fileURLWithPath: path))
         return try parseRegistry(data)
     }
-}
 
-func parseRegistry(_ data: Data) throws -> [String: Recipe] {
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw GateError("commands registry must be a JSON object")
-        }
-
-        var out: [String: Recipe] = [:]
-        for (name, raw) in root {
-            guard let dict = raw as? [String: Any] else {
-                throw GateError("invalid recipe \(name)")
-            }
-            let steps = dict["steps"] as? [String] ?? []
-            for step in steps {
-                for sym in forbiddenSymbols where step.contains(sym) {
-                    throw GateError("forbidden symbol \(sym) in command \(name)")
-                }
-            }
-            var args: [ArgSpec] = []
-            if let rawArgs = dict["args"] {
-                guard let arr = rawArgs as? [[String: Any]] else {
-                    throw GateError("invalid args in \(name)")
-                }
-                for a in arr {
-                    guard let n = a["name"] as? String, let t = a["type"] as? String else {
-                        throw GateError("invalid arg in \(name)")
-                    }
-                    let values = (a["values"] as? [String: Any])?
-                        .compactMapValues { ($0 as? NSNumber)?.intValue }
-                    args.append(ArgSpec(name: n, type: t, values: values))
-                }
-            }
-            let result: String
-            if let r = dict["result"] as? String {
-                result = r
-            } else if let r = dict["result"] as? NSNumber {
-                result = r.stringValue
-            } else {
-                result = "last"
-            }
-            out[name] = Recipe(desc: dict["desc"] as? String ?? "", args: args, steps: steps, result: result)
-        }
-        return out
-}
-
-extension Gate {
     func dockPid() throws -> Int32 {
         guard let res = runCapture("/usr/bin/pgrep", ["-u", "\(uid)", "-x", "Dock"]), res.0 == 0 else {
             throw GateError("Dock not running")
@@ -567,9 +651,7 @@ extension Gate {
 
         lldbPid = newPid
         lldbExited = false
-        dockPidValue = pid
         mirrorOffset = 0
-        exprIndex = 0
         writeFile(lldbPidFile, String(newPid))
         chmod(lldbPidFile, 0o600)
 
@@ -582,29 +664,214 @@ extension Gate {
         return result
     }
 
-    func ensureLldb() throws {
-        let cur = try dockPid()
+    func shmWriteU64(_ off: Int, _ v: UInt64) {
+        shmPtr?.storeBytes(of: v, toByteOffset: off, as: UInt64.self)
+    }
+
+    func shmWriteI64(_ off: Int, _ v: Int64) {
+        shmPtr?.storeBytes(of: v, toByteOffset: off, as: Int64.self)
+    }
+
+    func shmWriteI32(_ off: Int, _ v: Int32) {
+        shmPtr?.storeBytes(of: v, toByteOffset: off, as: Int32.self)
+    }
+
+    func shmReadI64(_ off: Int) -> Int64 {
+        shmPtr?.load(fromByteOffset: off, as: Int64.self) ?? 0
+    }
+
+    func shmReadI32(_ off: Int) -> Int32 {
+        shmPtr?.load(fromByteOffset: off, as: Int32.self) ?? 0
+    }
+
+    func prepareShm() throws {
+        unlink(shmPath)
+        let fd = open(shmPath, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw GateError("cannot create shared memory") }
+        guard ftruncate(fd, off_t(shmSize)) == 0 else {
+            close(fd)
+            throw GateError("cannot size shared memory")
+        }
+        fchown(fd, uid, gid)
+        fchmod(fd, 0o600)
+        guard let p = mmap(nil, shmSize, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0), p != MAP_FAILED else {
+            close(fd)
+            throw GateError("cannot map shared memory")
+        }
+        close(fd)
+        memset(p, 0, shmSize)
+        shmPtr = p
+
+        let suffix = randomHex(6)
+        reqSemName = "/slskit.\(uid).\(suffix).req"
+        doneSemName = "/slskit.\(uid).\(suffix).done"
+        sem_unlink(reqSemName)
+        sem_unlink(doneSemName)
+        let oldMask = umask(0)
+        let rs = sem_open(reqSemName, O_CREAT, 0o666, 0)
+        let ds = sem_open(doneSemName, O_CREAT, 0o666, 0)
+        umask(oldMask)
+        guard let rs = rs, Int(bitPattern: rs) != -1 else {
+            throw GateError("cannot open request semaphore")
+        }
+        reqSem = rs
+        guard let ds = ds, Int(bitPattern: ds) != -1 else {
+            throw GateError("cannot open done semaphore")
+        }
+        doneSem = ds
+    }
+
+    func teardownDispatcher() {
+        if dispatcherReady, lldbPid > 0, !lldbHasExited() {
+            _ = try? performOp(.quit, args: [], nargs: 0, timeout: 0.5)
+        }
+        dispatcherReady = false
+        if let p = shmPtr {
+            munmap(p, shmSize)
+            shmPtr = nil
+        }
+        if let s = reqSem {
+            sem_close(s)
+            reqSem = nil
+        }
+        if let s = doneSem {
+            sem_close(s)
+            doneSem = nil
+        }
+        sem_unlink(reqSemName)
+        sem_unlink(doneSemName)
+        unlink(shmPath)
+    }
+
+    func abortLldb() {
         if lldbPid > 0 && !lldbHasExited() {
-            if cur == dockPidValue { return }
-            let nonce = randomHex(8)
-            let marker = "SLS_READY_" + nonce
-            let out = try sendAndWait([
-                "process detach",
-                "process attach --pid \(cur)",
-                "process continue",
-                "script print(\"\(marker)\")",
-            ], marker: marker, timeout: 30.0)
-            if !out.contains("Process \(cur) stopped") {
-                throw GateError("reattach to Dock \(cur) failed")
+            writeFifo(inPath, "process detach\n")
+            usleep(100_000)
+            kill(lldbPid, SIGTERM)
+            if !waitLldbExit(2.0) {
+                kill(lldbPid, SIGKILL)
+                _ = waitLldbExit(2.0)
             }
-            dockPidValue = cur
-            log("reattached to Dock pid=\(cur)")
-            return
         }
         lldbPid = 0
         lldbExited = false
         dockPidValue = 0
-        _ = try openLldb(cur)
+    }
+
+    func setupForDock(_ pid: Int32) throws {
+        do {
+            try doSetupForDock(pid)
+        } catch {
+            let marker = "SLS_ABORT_" + randomHex(8)
+            _ = try? sendAndWait(["process continue", "script print(\"\(marker)\")"], marker: marker, timeout: 3.0)
+            teardownDispatcher()
+            abortLldb()
+            throw error
+        }
+    }
+
+    func doSetupForDock(_ pid: Int32) throws {
+        try prepareShm()
+        let bootOut = try openLldb(pid)
+        targetArm64e = bootOut.contains("arm64e")
+        exprIndex = 0
+        mirrorOffset = 0
+
+        let source = targetArm64e ? dispatcherArm64e : dispatcherArm64
+        for sym in forbiddenSymbols where source.contains(sym) {
+            throw GateError("forbidden symbol \(sym) in dispatcher")
+        }
+
+        var marker = "SLS_DEF_" + randomHex(8)
+        var chunk = try sendAndWait(
+            ["process interrupt", "expr -p -- " + source, "script print(\"\(marker)\")"],
+            marker: marker, timeout: 30.0)
+        if let err = extractError(chunk) { throw GateError("dispatcher define failed: \(err)") }
+
+        let pathEsc = shmPath
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        var exprs: [String] = []
+        exprs.append("(unsigned long)((void*(*)(void*,unsigned long,int,int,int,long))dlsym((void*)-2,\"mmap\"))(0, \(shmSize), 3, 1, ((int(*)(const char*,int))dlsym((void*)-2,\"open\"))(\"\(pathEsc)\", 2), 0)")
+        exprs.append("(unsigned long)((void*(*)(const char*,int))dlsym((void*)-2,\"sem_open\"))(\"\(reqSemName)\", 0)")
+        exprs.append("(unsigned long)((void*(*)(const char*,int))dlsym((void*)-2,\"sem_open\"))(\"\(doneSemName)\", 0)")
+        for sym in slsSymbols {
+            if targetArm64e {
+                exprs.append("(unsigned long)__builtin_ptrauth_strip((void*)dlsym((void*)-2,\"\(sym)\"), 0)")
+            } else {
+                exprs.append("(unsigned long)dlsym((void*)-2,\"\(sym)\")")
+            }
+        }
+        for sym in libcSymbols {
+            if targetArm64e {
+                exprs.append("(unsigned long)__builtin_ptrauth_strip((void*)dlsym((void*)-2,\"\(sym)\"), 0)")
+            } else {
+                exprs.append("(unsigned long)dlsym((void*)-2,\"\(sym)\")")
+            }
+        }
+        marker = "SLS_EVAL_" + randomHex(8)
+        chunk = try sendAndWait(exprs.map { "expr -- " + $0 } + ["script print(\"\(marker)\")"],
+                                marker: marker, timeout: 30.0)
+        if let err = extractError(chunk) { throw GateError("setup eval failed: \(err)") }
+        let vals = parseResultValues(chunk)
+        guard vals.count == exprs.count else {
+            throw GateError("setup eval mismatch: got \(vals.count), expected \(exprs.count)")
+        }
+        let shmAddr = UInt64(vals[0])
+        guard vals[1] != -1, vals[2] != -1 else {
+            throw GateError("sem_open failed in Dock")
+        }
+        shmWriteU64(offReqSem, UInt64(vals[1]))
+        shmWriteU64(offDoneSem, UInt64(vals[2]))
+        let totalFns = slsSymbols.count + libcSymbols.count
+        for i in 0..<totalFns {
+            shmWriteU64(offFn + i * 8, UInt64(vals[3 + i]))
+        }
+
+        let create = "expr -- (int)((int(*)(void*, void*, void*(*)(void*), void*))dlsym((void*)-2,\"pthread_create\"))((void*)\(shmAddr + 2048), 0, sls_dispatcher, (void*)\(shmAddr))"
+        marker = "SLS_CREATE_" + randomHex(8)
+        chunk = try sendAndWait([create, "script print(\"\(marker)\")"], marker: marker, timeout: 20.0)
+        if let err = extractError(chunk) { throw GateError("thread create failed: \(err)") }
+
+        marker = "SLS_GO_" + randomHex(8)
+        chunk = try sendAndWait(["process continue", "script print(\"\(marker)\")"], marker: marker, timeout: 10.0)
+        if let err = extractError(chunk) { throw GateError("process continue failed: \(err)") }
+
+        dispatcherReady = true
+        dockPidValue = pid
+        log("dispatcher ready: dock=\(pid) arm64e=\(targetArm64e)")
+    }
+
+    func performOp(_ op: Op, args: [UInt64], nargs: Int, timeout: Double = 6.0) throws -> Int64 {
+        guard dispatcherReady, let req = reqSem, let done = doneSem else {
+            throw GateError("dispatcher not ready")
+        }
+        shmWriteI32(offStatus, 0)
+        shmWriteI32(offOp, op.rawValue)
+        shmWriteI32(offNargs, Int32(nargs))
+        shmWriteI64(offRet, 0)
+        for (i, a) in args.enumerated() where i < 32 {
+            shmWriteU64(offArgs + i * 8, a)
+        }
+        if sem_post(req) != 0 { throw GateError("sem_post failed") }
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            if sem_trywait(done) == 0 { break }
+            if Date() >= deadline { throw GateError("dispatcher timeout") }
+            usleep(500)
+        }
+        if shmReadI32(offStatus) != 0 { throw GateError("dispatcher rejected op") }
+        return shmReadI64(offRet)
+    }
+
+    func ensureReady() throws {
+        let cur = try dockPid()
+        if dispatcherReady && lldbPid > 0 && !lldbHasExited() && cur == dockPidValue {
+            return
+        }
+        teardownDispatcher()
+        abortLldb()
+        try setupForDock(cur)
     }
 
     func handleRequest(_ cmd: String, _ args: [String], configs: [String: Recipe]) -> (Bool, String) {
@@ -627,52 +894,38 @@ extension Gate {
                 return (false, "unknown command")
             }
 
-            var vals: [String: String] = [:]
+            var vals: [ArgValue] = []
             var consumed = 0
             for spec in recipe.args {
                 let isMulti = spec.type.hasPrefix("list_") || spec.type.hasSuffix("array_uint32")
                 let slice: [String] = isMulti
                     ? Array(args[consumed...])
                     : (consumed < args.count ? [args[consumed]] : [])
-                let (value, used) = try coerce(spec, slice)
+                let (value, used) = try coerceValue(spec, slice)
                 consumed += isMulti ? slice.count : used
-                vals[spec.name] = value
-                if isMulti {
-                    vals[spec.name + "_n"] = String(used)
-                }
+                vals.append(value)
             }
             if consumed != args.count {
                 return (false, "too many arguments")
             }
+            let packed = try packArgs(recipe.op, vals)
 
-            var out = ""
+            var result: Int64 = 0
             do {
                 lock.lock()
                 defer { lock.unlock() }
-                try ensureLldb()
-                let exprs = try buildExpressions(recipe, vals, base: exprIndex)
-                let marker = "SLS_DONE_" + randomHex(8)
-                var lines = ["process interrupt"]
-                lines.append(contentsOf: exprs)
-                lines.append("process continue")
-                lines.append("script print(\"\(marker)\")")
-                out = try sendAndWait(lines, marker: marker, timeout: 6.0)
-                exprIndex += exprs.count
+                try ensureReady()
+                result = try performOp(recipe.op, args: packed.args, nargs: packed.nargs)
             } catch {
                 return (false, "\(error)")
             }
 
-            if let err = extractError(out) {
-                return (false, err)
-            }
-            let results = parseResults(out)
             let val: String
-            if recipe.result == "last" {
-                val = results.last?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "ok"
-            } else if let idx = Int(recipe.result), idx >= 0, idx < results.count {
-                val = results[idx].trimmingCharacters(in: .whitespacesAndNewlines)
-            } else {
-                val = "?"
+            switch recipe.op {
+            case .getAlpha, .getBounds:
+                val = "\(Double(bitPattern: UInt64(bitPattern: result)))"
+            default:
+                val = String(result)
             }
             return (true, val)
         } catch {
@@ -711,6 +964,10 @@ extension Gate {
             xpc_connection_resume(peer)
         }
         xpc_connection_resume(listener)
+        writeFile(readyFile, "ok\n")
+        chown(readyFile, uid, gid)
+        chmod(readyFile, 0o600)
+        log("ready: gate=\(getpid()) commands=\(configs.count)")
         dispatchMain()
     }
 
@@ -721,6 +978,7 @@ extension Gate {
         signal(SIGINT, SIG_IGN)
         log("cleanup signal=\(sig.map(String.init) ?? "None")")
 
+        teardownDispatcher()
         if lldbPid > 0 && !lldbHasExited() {
             writeFifo(inPath, "process detach\n")
             usleep(100_000)
@@ -802,13 +1060,39 @@ extension Gate {
         chown(pidFile, uid, gid)
         chmod(pidFile, 0o600)
 
-        writeFile(readyFile, "ok\n")
-        chown(readyFile, uid, gid)
-        chmod(readyFile, 0o600)
-        log("ready: gate=\(getpid()) commands=\(configs.count)")
-
         serveXPC(configs)
     }
+}
+
+func parseRegistry(_ data: Data) throws -> [String: Recipe] {
+    guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        throw GateError("commands registry must be a JSON object")
+    }
+    var out: [String: Recipe] = [:]
+    for (name, raw) in root {
+        guard let dict = raw as? [String: Any] else {
+            throw GateError("invalid recipe \(name)")
+        }
+        guard let opName = dict["op"] as? String, let op = opByName[opName] else {
+            throw GateError("invalid op in \(name)")
+        }
+        var args: [ArgSpec] = []
+        if let rawArgs = dict["args"] {
+            guard let arr = rawArgs as? [[String: Any]] else {
+                throw GateError("invalid args in \(name)")
+            }
+            for a in arr {
+                guard let n = a["name"] as? String, let t = a["type"] as? String else {
+                    throw GateError("invalid arg in \(name)")
+                }
+                let values = (a["values"] as? [String: Any])?
+                    .compactMapValues { ($0 as? NSNumber)?.intValue }
+                args.append(ArgSpec(name: n, type: t, values: values))
+            }
+        }
+        out[name] = Recipe(desc: dict["desc"] as? String ?? "", args: args, op: op)
+    }
+    return out
 }
 
 func runSelfTest(registry: String?) -> Bool {
@@ -828,72 +1112,74 @@ func runSelfTest(registry: String?) -> Bool {
     func spec(_ name: String, _ type: String, _ values: [String: Int]? = nil) -> ArgSpec {
         ArgSpec(name: name, type: type, values: values)
     }
-    func coerceOK(_ s: ArgSpec, _ v: [String]) -> (String, Int)? {
-        try? coerce(s, v)
+    func coerceOK(_ s: ArgSpec, _ v: [String]) -> (ArgValue, Int)? {
+        try? coerceValue(s, v)
+    }
+    func isInt(_ v: ArgValue?, _ n: Int64) -> Bool {
+        if case .int(let x)? = v { return x == n }
+        return false
+    }
+    func isUInt(_ v: ArgValue?, _ n: UInt64) -> Bool {
+        if case .uint(let x)? = v { return x == n }
+        return false
     }
 
-    check(coerceOK(spec("x", "int"), ["42"])?.0 == "42", "int")
-    check(coerceOK(spec("x", "int"), ["-5"])?.0 == "-5", "int negative")
-    expectThrow("int overflow") { _ = try coerce(spec("x", "int"), ["2147483648"]) }
-    expectThrow("int junk") { _ = try coerce(spec("x", "int"), ["abc"]) }
-    expectThrow("missing arg") { _ = try coerce(spec("x", "int"), []) }
+    check(isInt(coerceOK(spec("x", "int"), ["42"])?.0, 42), "int")
+    check(isInt(coerceOK(spec("x", "int"), ["-5"])?.0, -5), "int negative")
+    expectThrow("int overflow") { _ = try coerceValue(spec("x", "int"), ["2147483648"]) }
+    expectThrow("int junk") { _ = try coerceValue(spec("x", "int"), ["abc"]) }
+    expectThrow("missing arg") { _ = try coerceValue(spec("x", "int"), []) }
 
-    check(coerceOK(spec("x", "uint32"), ["4294967295"])?.0 == "4294967295", "uint32 max")
-    expectThrow("uint32 zero") { _ = try coerce(spec("x", "uint32"), ["0"]) }
-    expectThrow("uint32 overflow") { _ = try coerce(spec("x", "uint32"), ["4294967296"]) }
-    check(coerceOK(spec("x", "uint32_any"), ["0"])?.0 == "0", "uint32_any zero")
+    check(isUInt(coerceOK(spec("x", "uint32"), ["4294967295"])?.0, 4294967295), "uint32 max")
+    expectThrow("uint32 zero") { _ = try coerceValue(spec("x", "uint32"), ["0"]) }
+    expectThrow("uint32 overflow") { _ = try coerceValue(spec("x", "uint32"), ["4294967296"]) }
+    check(isUInt(coerceOK(spec("x", "uint32_any"), ["0"])?.0, 0), "uint32_any zero")
 
-    check(coerceOK(spec("x", "uint64"), ["18446744073709551615"])?.0 == "18446744073709551615", "uint64 max")
-    expectThrow("uint64 negative") { _ = try coerce(spec("x", "uint64"), ["-1"]) }
-    expectThrow("uint64 overflow") { _ = try coerce(spec("x", "uint64"), ["18446744073709551616"]) }
+    check(isUInt(coerceOK(spec("x", "uint64"), ["18446744073709551615"])?.0, 18446744073709551615), "uint64 max")
+    expectThrow("uint64 negative") { _ = try coerceValue(spec("x", "uint64"), ["-1"]) }
+    expectThrow("uint64 overflow") { _ = try coerceValue(spec("x", "uint64"), ["18446744073709551616"]) }
 
-    check(coerceOK(spec("x", "float"), ["0.5"])?.0 == "0.5", "float")
+    if case .float(let f)? = coerceOK(spec("x", "float"), ["0.5"])?.0 {
+        check(f == 0.5, "float")
+    } else { check(false, "float") }
     check(coerceOK(spec("x", "float"), ["1e-3"]) != nil, "float exponent")
-    expectThrow("float nan") { _ = try coerce(spec("x", "float"), ["nan"]) }
-    expectThrow("float inf") { _ = try coerce(spec("x", "float"), ["inf"]) }
-    expectThrow("float junk") { _ = try coerce(spec("x", "float"), ["abc"]) }
+    expectThrow("float nan") { _ = try coerceValue(spec("x", "float"), ["nan"]) }
+    expectThrow("float inf") { _ = try coerceValue(spec("x", "float"), ["inf"]) }
+    expectThrow("float junk") { _ = try coerceValue(spec("x", "float"), ["abc"]) }
 
-    check(coerceOK(spec("x", "bool"), ["1"])?.0 == "1", "bool 1")
-    check(coerceOK(spec("x", "bool"), ["true"])?.0 == "1", "bool true")
-    check(coerceOK(spec("x", "bool"), ["0"])?.0 == "0", "bool 0")
-    check(coerceOK(spec("x", "bool"), ["false"])?.0 == "0", "bool false")
-    expectThrow("bool junk") { _ = try coerce(spec("x", "bool"), ["yes"]) }
+    if case .bool(let b)? = coerceOK(spec("x", "bool"), ["true"])?.0 { check(b, "bool true") } else { check(false, "bool true") }
+    if case .bool(let b)? = coerceOK(spec("x", "bool"), ["0"])?.0 { check(!b, "bool 0") } else { check(false, "bool 0") }
+    expectThrow("bool junk") { _ = try coerceValue(spec("x", "bool"), ["yes"]) }
 
     let lv = spec("level", "enum", ["auto": 0, "above": 5, "normal": 4])
-    check(coerceOK(lv, ["above"])?.0 == "5", "enum name")
-    check(coerceOK(lv, ["5"])?.0 == "5", "enum number")
-    expectThrow("enum unknown") { _ = try coerce(lv, ["6"]) }
-    expectThrow("enum junk") { _ = try coerce(lv, ["foo"]) }
+    check(isInt(coerceOK(lv, ["above"])?.0, 5), "enum name")
+    check(isInt(coerceOK(lv, ["5"])?.0, 5), "enum number")
+    expectThrow("enum unknown") { _ = try coerceValue(lv, ["6"]) }
+    expectThrow("enum junk") { _ = try coerceValue(lv, ["foo"]) }
 
     let list = spec("wids", "list_uint32")
-    check(coerceOK(list, ["1", "2", "3"])?.0 == "1,2,3", "list_uint32")
+    if case .list(let a)? = coerceOK(list, ["1", "2", "3"])?.0 {
+        check(a == [1, 2, 3], "list_uint32")
+    } else { check(false, "list_uint32") }
     check(coerceOK(list, ["1", "2", "3"])?.1 == 3, "list_uint32 count")
-    expectThrow("list empty") { _ = try coerce(list, []) }
-    expectThrow("list zero") { _ = try coerce(list, ["0"]) }
-    expectThrow("list junk") { _ = try coerce(list, ["x"]) }
+    expectThrow("list empty") { _ = try coerceValue(list, []) }
+    expectThrow("list zero") { _ = try coerceValue(list, ["0"]) }
+    expectThrow("list junk") { _ = try coerceValue(list, ["x"]) }
 
-    let carr = spec("wids", "carray_uint32")
-    check(coerceOK(carr, ["7", "8"])?.0 == "(uint32_t[]){7,8}", "carray_uint32")
-    check(coerceOK(carr, ["7", "8"])?.1 == 2, "carray_uint32 count")
+    let packedSub = try? packArgs(.sublayer, [.uint(123), .int(5)])
+    check(packedSub?.args == [123, 5] && packedSub?.nargs == 2, "pack sublayer")
+    let packedMove = try? packArgs(.windowMove, [.uint(9), .float(1.5), .float(-2.25)])
+    check(packedMove?.args.count == 3 && packedMove?.args[0] == 9
+          && packedMove?.args[1] == Double(1.5).bitPattern
+          && packedMove?.args[2] == Double(-2.25).bitPattern, "pack window_move")
+    let packedOrderIn = try? packArgs(.windowOrderIn, [.list([11, 22, 33])])
+    check(packedOrderIn?.args == [11, 22, 33] && packedOrderIn?.nargs == 3, "pack window_order_in")
+    let packedSpace = try? packArgs(.windowsToSpace, [.uint(99), .list([11, 22])])
+    check(packedSpace?.args == [99, 11, 22] && packedSpace?.nargs == 3, "pack windows_to_space")
 
-    let objc = spec("wids", "objcarray_uint32")
-    check(coerceOK(objc, ["7", "8"])?.0 == "@[@(7),@(8)]", "objcarray_uint32")
-
-    let recipe = Recipe(
-        desc: "",
-        args: [],
-        steps: ["(int)(f({wid}, {level}, {unknown}, @0, @12))"],
-        result: "last"
-    )
-    let exprs = (try? buildExpressions(recipe, ["wid": "1", "level": "5"], base: 5)) ?? []
-    check(exprs == ["expr -- (int)(f(1, 5, {unknown}, $5, $17))"], "buildExpressions")
-
-    let bad = Recipe(desc: "", args: [], steps: ["expr -- print(1)"], result: "last")
-    expectThrow("raw expr forbidden") { _ = try buildExpressions(bad, [:], base: 0) }
-
-    let results = parseResults("(int) $0 = 42\n(unsigned int) $1 = 0.5\n")
-    check(results == ["42", "0.5"], "parseResults")
-    check(parseResults("no results") == [], "parseResults empty")
+    let results = parseResultValues("(unsigned long) $0 = 12345\n(int) $1 = -7\n(unsigned long) $2 = 18446744073709551615\n")
+    check(results == [12345, -7, -1], "parseResultValues")
+    check(parseResultValues("no results") == [], "parseResultValues empty")
 
     check(extractError("ok\nerror: boom\nProcess is running\n") == "error: boom", "extractError")
     check(extractError("error: Process is running\n") == nil, "extractError running")
@@ -903,11 +1189,11 @@ func runSelfTest(registry: String?) -> Bool {
         setenv("SLS_USER", pw.pointee.pw_name, 1)
         let g = Gate()
         let cfgs = [
-            "ping": Recipe(desc: "p", args: [], steps: ["(int)1"], result: "last"),
+            "ping": Recipe(desc: "p", args: [], op: .ping),
             "sublayer": Recipe(desc: "s", args: [
                 ArgSpec(name: "wid", type: "uint32", values: nil),
                 ArgSpec(name: "level", type: "enum", values: ["above": 5]),
-            ], steps: ["1"], result: "last"),
+            ], op: .sublayer),
         ]
         let hs = g.handleRequest("handshake", [], configs: cfgs)
         check(hs.0 && hs.1 == "sls/0.1.0 commands=ping,sublayer", "handleRequest handshake")
@@ -928,7 +1214,7 @@ func runSelfTest(registry: String?) -> Bool {
             let data = try Data(contentsOf: URL(fileURLWithPath: path))
             let cfgs = try parseRegistry(data)
             check(!cfgs.isEmpty, "registry empty")
-            check(cfgs["ping"] != nil, "registry has ping")
+            check(cfgs["ping"]?.op == .ping, "registry has ping")
             check(cfgs["window_opacity_fade"] == nil, "registry has no client-only command")
         } catch {
             check(false, "registry: \(error)")
