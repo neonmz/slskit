@@ -1,0 +1,192 @@
+{
+  "ping": {
+    "desc": "check Dock SkyLight connection",
+    "args": [],
+    "steps": ["(int)(((int(*)(void))SLSMainConnectionID)() > 0 ? 1 : 0)"]
+  },
+  "stmt_probe": {
+    "desc": "probe empty-capture lambda support",
+    "args": [],
+    "steps": ["(int)([](int v) -> int { return v > 0 ? 1 : 0; }(((int(*)(void))SLSMainConnectionID)()))"]
+  },
+
+  "sublayer": {
+    "desc": "SkyLight window layer: SLSSetWindowSubLevel (CGWindowLevelForKey)",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "level", "type": "enum", "values": {"auto": 0, "below": 3, "normal": 4, "above": 5}}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,int))SLSSetWindowSubLevel)(((int(*)(void))SLSMainConnectionID)(), {wid}, ((int(*)(int))CGWindowLevelForKey)({level})))"]
+  },
+  "sublayer_raw": {
+    "desc": "SLSSetWindowSubLevel with raw numeric sub-level",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "level", "type": "int"}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,int))SLSSetWindowSubLevel)(((int(*)(void))SLSMainConnectionID)(), {wid}, {level}))"]
+  },
+  "layer": {
+    "desc": "restored classic set layer: SLSSetWindowLevel (CGWindowLevelForKey)",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "level", "type": "enum", "values": {
+        "auto": 0, "minimum": 1, "desktop": 2, "backstop": 3, "normal": 4,
+        "floating": 5, "torn_off": 6, "dock": 7, "main_menu": 8, "status": 9,
+        "modal": 10, "pop_up": 11, "dragging": 12, "screen_saver": 13,
+        "maximum": 14, "overlay": 15, "help": 16, "utility": 17,
+        "desktop_icon": 18, "cursor": 19, "assistive": 20
+      }}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,int))SLSSetWindowLevel)(((int(*)(void))SLSMainConnectionID)(), {wid}, ((int(*)(int))CGWindowLevelForKey)({level})))"]
+  },
+  "layer_raw": {
+    "desc": "SLSSetWindowLevel with raw CGWindowLevel integer",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "level", "type": "int"}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,int))SLSSetWindowLevel)(((int(*)(void))SLSMainConnectionID)(), {wid}, {level}))"]
+  },
+
+  "get_sublevel": {
+    "desc": "read SLSGetWindowSubLevel",
+    "args": [{"name": "wid", "type": "uint32"}],
+    "steps": ["(int)(((int(*)(int,unsigned int))SLSGetWindowSubLevel)(((int(*)(void))SLSMainConnectionID)(), {wid}))"]
+  },
+  "get_level": {
+    "desc": "read SLSGetWindowLevel",
+    "args": [{"name": "wid", "type": "uint32"}],
+    "steps": ["(int)([](unsigned int wid) -> int { int lv = 0; ((int(*)(int,unsigned int,int*))SLSGetWindowLevel)(((int(*)(void))SLSMainConnectionID)(), wid, &lv); return lv; }({wid}))"]
+  },
+  "get_alpha": {
+    "desc": "read SLSGetWindowAlpha as float",
+    "args": [{"name": "wid", "type": "uint32"}],
+    "steps": ["(float)([](unsigned int wid) -> float { float a = 0.0f; ((int(*)(int,unsigned int,float*))SLSGetWindowAlpha)(((int(*)(void))SLSMainConnectionID)(), wid, &a); return a; }({wid}))"]
+  },
+  "get_bounds": {
+    "desc": "read SLSGetWindowBounds component (x/y/w/h)",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "field", "type": "enum", "values": {"x": 0, "y": 1, "w": 2, "h": 3}}
+    ],
+    "steps": ["(double)([](unsigned int wid, int field) -> double { struct R { double x, y, w, h; } r = {0,0,0,0}; ((int(*)(int,unsigned int,void*))SLSGetWindowBounds)(((int(*)(void))SLSMainConnectionID)(), wid, &r); return field == 0 ? r.x : (field == 1 ? r.y : (field == 2 ? r.w : r.h)); }({wid}, {field}))"]
+  },
+
+  "window_move": {
+    "desc": "SkyLight window move: SLSMoveWindowWithGroup + reassociate spaces",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "x", "type": "float"},
+      {"name": "y", "type": "float"}
+    ],
+    "steps": ["(int)([](unsigned int wid, double x, double y) -> int { struct P { double x, y; } p = {x, y}; int cid = ((int(*)(void))SLSMainConnectionID)(); int e = ((int(*)(int,unsigned int,void*))SLSMoveWindowWithGroup)(cid, wid, &p); ((int(*)(int,id))SLSReassociateWindowsSpacesByGeometry)(cid, @[@(wid)]); return e; }({wid}, {x}, {y}))"]
+  },
+  "window_opacity": {
+    "desc": "SkyLight window opacity: SLSSetWindowAlpha",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "alpha", "type": "float"}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,float))SLSSetWindowAlpha)(((int(*)(void))SLSMainConnectionID)(), {wid}, {alpha}))"]
+  },
+  "window_opaque": {
+    "desc": "SLSSetWindowOpacity",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "value", "type": "bool"}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,bool))SLSSetWindowOpacity)(((int(*)(void))SLSMainConnectionID)(), {wid}, {value}))"]
+  },
+  "window_resolution": {
+    "desc": "SLSSetWindowResolution",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "scale", "type": "float"}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,double))SLSSetWindowResolution)(((int(*)(void))SLSMainConnectionID)(), {wid}, (double){scale}))"]
+  },
+  "window_blur": {
+    "desc": "SLSSetWindowBackgroundBlurRadiusStyle",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "radius", "type": "int"},
+      {"name": "style", "type": "int"}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,int,int))SLSSetWindowBackgroundBlurRadiusStyle)(((int(*)(void))SLSMainConnectionID)(), {wid}, {radius}, {style}))"]
+  },
+
+  "window_sticky_on": {
+    "desc": "SLSSetWindowTags (1<<11)",
+    "args": [{"name": "wid", "type": "uint32"}],
+    "steps": ["(int)(((int(*)(int,unsigned int,uint64_t*,int))SLSSetWindowTags)(((int(*)(void))SLSMainConnectionID)(), {wid}, (uint64_t[]){1ULL << 11}, 64))"]
+  },
+  "window_sticky_off": {
+    "desc": "SLSClearWindowTags (1<<11)",
+    "args": [{"name": "wid", "type": "uint32"}],
+    "steps": ["(int)(((int(*)(int,unsigned int,uint64_t*,int))SLSClearWindowTags)(((int(*)(void))SLSMainConnectionID)(), {wid}, (uint64_t[]){1ULL << 11}, 64))"]
+  },
+  "window_shadow_on": {
+    "desc": "SLSClearWindowTags (1<<3)",
+    "args": [{"name": "wid", "type": "uint32"}],
+    "steps": ["(int)(((int(*)(int,unsigned int,uint64_t*,int))SLSClearWindowTags)(((int(*)(void))SLSMainConnectionID)(), {wid}, (uint64_t[]){1ULL << 3}, 64))"]
+  },
+  "window_shadow_off": {
+    "desc": "SLSSetWindowTags (1<<3)",
+    "args": [{"name": "wid", "type": "uint32"}],
+    "steps": ["(int)(((int(*)(int,unsigned int,uint64_t*,int))SLSSetWindowTags)(((int(*)(void))SLSMainConnectionID)(), {wid}, (uint64_t[]){1ULL << 3}, 64))"]
+  },
+
+  "window_order": {
+    "desc": "SkyLight window order: SLSOrderWindow",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "mode", "type": "int"},
+      {"name": "rel_wid", "type": "uint32_any"}
+    ],
+    "steps": ["(int)(((int(*)(int,unsigned int,int,unsigned int))SLSOrderWindow)(((int(*)(void))SLSMainConnectionID)(), {wid}, {mode}, {rel_wid}))"]
+  },
+  "window_raise": {
+    "desc": "SLSOrderWindow(wid, 1, 0)",
+    "args": [{"name": "wid", "type": "uint32"}],
+    "steps": ["(int)(((int(*)(int,unsigned int,int,unsigned int))SLSOrderWindow)(((int(*)(void))SLSMainConnectionID)(), {wid}, 1, 0))"]
+  },
+  "window_order_in": {
+    "desc": "SkyLight window order in: SLSTransactionOrderWindowGroup front",
+    "args": [{"name": "wids", "type": "carray_uint32"}],
+    "steps": ["(int)([](const uint32_t *a, int n) -> int { void *tx = ((void*(*)(int))SLSTransactionCreate)(((int(*)(void))SLSMainConnectionID)()); for (int i = 0; i < n; ++i) ((int(*)(void*,unsigned int,int,unsigned int))SLSTransactionOrderWindowGroup)(tx, a[i], 1, 0); ((void(*)(void*,int))SLSTransactionCommit)(tx, 0); return 0; }({wids}, {wids_n}))"]
+  },
+  "swap_proxy_in": {
+    "desc": "SkyLight swap proxy in",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "proxy_wid", "type": "uint32"}
+    ],
+    "steps": ["(int)([](unsigned int wid, unsigned int proxy) -> int { void *tx = ((void*(*)(int))SLSTransactionCreate)(((int(*)(void))SLSMainConnectionID)()); ((int(*)(void*,unsigned int,int,unsigned int))SLSTransactionOrderWindowGroup)(tx, proxy, 1, wid); ((int(*)(void*,unsigned int,float))SLSTransactionSetWindowSystemAlpha)(tx, wid, 0.0f); ((void(*)(void*,int))SLSTransactionCommit)(tx, 0); return 0; }({wid}, {proxy_wid}))"]
+  },
+  "swap_proxy_out": {
+    "desc": "SkyLight swap proxy out",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "proxy_wid", "type": "uint32"}
+    ],
+    "steps": ["(int)([](unsigned int wid, unsigned int proxy) -> int { void *tx = ((void*(*)(int))SLSTransactionCreate)(((int(*)(void))SLSMainConnectionID)()); ((int(*)(void*,unsigned int,float))SLSTransactionSetWindowSystemAlpha)(tx, wid, 1.0f); ((int(*)(void*,unsigned int,int,unsigned int))SLSTransactionOrderWindowGroup)(tx, proxy, 0, wid); ((void(*)(void*,int))SLSTransactionCommit)(tx, 0); return 0; }({wid}, {proxy_wid}))"]
+  },
+
+  "window_to_space": {
+    "desc": "SkyLight window to managed space",
+    "args": [
+      {"name": "wid", "type": "uint32"},
+      {"name": "sid", "type": "uint64"}
+    ],
+    "steps": ["(int)([](unsigned int wid, uint64_t sid) -> int { ((void(*)(int,id,uint64_t))SLSMoveWindowsToManagedSpace)(((int(*)(void))SLSMainConnectionID)(), @[@(wid)], sid); return 0; }({wid}, {sid}))"]
+  },
+  "windows_to_space": {
+    "desc": "SkyLight window list to managed space",
+    "args": [
+      {"name": "sid", "type": "uint64"},
+      {"name": "wids", "type": "objcarray_uint32"}
+    ],
+    "steps": ["(int)([](id arr, uint64_t sid) -> int { ((void(*)(int,id,uint64_t))SLSMoveWindowsToManagedSpace)(((int(*)(void))SLSMainConnectionID)(), arr, sid); return 0; }({wids}, {sid}))"]
+  }
+}
